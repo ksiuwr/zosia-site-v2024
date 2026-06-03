@@ -5,6 +5,7 @@ import string
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -112,9 +113,21 @@ class Room(models.Model):
     def _lock(self):
         # Callers lock the user first, the room always comes second. Both are NO KEY UPDATE locks,
         # so they don't conflict with inserting rows that reference them (UserRoom, RoomLock).
-        Room.objects.select_for_update(no_key=True).get(pk=self.pk)
+        get_object_or_404(Room.objects.select_for_update(no_key=True), pk=self.pk)
         # The checks have to see the current state, not what the view loaded before the lock
         self.refresh_from_db()
+
+    @site_atomic
+    def delete(self, *args, **kwargs):
+        # The cascade removes the members before the room, while leaving locks the room first
+        self._lock()
+        return super().delete(*args, **kwargs)
+
+    @site_atomic
+    def set_hidden(self, hidden):
+        self._lock()
+        self.hidden = hidden
+        self.save(update_fields=["hidden"])
 
     @site_atomic
     def join(self, user, sender=None, password=None):

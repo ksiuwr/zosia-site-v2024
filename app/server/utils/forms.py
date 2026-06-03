@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
@@ -7,12 +8,13 @@ from server.utils.constants import LECTURE_NORMAL_DURATION_CHOICES, LECTURE_SPON
 
 
 def errors_format(form):
-    infos = [
-        (
-            "<span><strong>"
-            f"{escape(form.fields[field].label) if field != 'terms_accepted' else 'Terms & Conditions'}"
-            "</strong><br/>"
-        ) + "<br/>".join(map(escape, errs)) + "</span>" for field, errs in form.errors.items()]
+    infos = []
+    for field, errors in form.errors.items():
+        label = ""
+        if field != NON_FIELD_ERRORS:
+            title = 'Terms & Conditions' if field == 'terms_accepted' else form.fields[field].label
+            label = f"<strong>{escape(title)}</strong><br/>"
+        infos.append(f"<span>{label}{'<br/>'.join(map(escape, errors))}</span>")
 
     return mark_safe("<p>" + "<br/><br/>".join(infos) + "</p>")
 

@@ -10,7 +10,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from .actions import DeletePersonalData
-from .forms import UserPreferencesForm
+from .forms import RegistrationForm, UserPreferencesForm
 from .models import Organization, User, UserPreferences
 from .templates import AdminDeletePersonalData, Profile
 from server.blog.models import BlogPost
@@ -318,11 +318,29 @@ class UserPreferencesAdminEditTestCase(UserPreferencesTestCase):
         login_as_user(self.staff, self.client)
         response = self.client.post(self.url,
                                     {'key': self.user_prefs.pk,
+                                     'expected_price': self.user_prefs.price,
+                                     'expected_paid': 'false',
                                      'command': 'toggle_payment_accepted'},
                                     follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
             UserPreferences.objects.filter(pk=self.user_prefs.pk).first().payment_accepted)
+
+    def test_stale_payment_toggle_cannot_approve_new_price_or_undo_another_approval(self):
+        self.client.force_login(self.staff)
+        data = {'key': self.user_prefs.pk, 'command': 'toggle_payment_accepted',
+                'expected_price': self.user_prefs.price, 'expected_paid': 'false'}
+        self.user_prefs.transport = create_transport(self.zosia, capacity=1)
+        self.user_prefs.save()
+        self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        self.user_prefs.refresh_from_db()
+        self.assertFalse(self.user_prefs.payment_accepted)
+
+        data['expected_price'] = self.user_prefs.price
+        self.assertEqual(self.client.post(self.url, data).status_code, 200)
+        self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        self.user_prefs.refresh_from_db()
+        self.assertTrue(self.user_prefs.payment_accepted)
 
     def test_post_staff_user_can_bonus(self):
         login_as_user(self.staff, self.client)
@@ -362,6 +380,7 @@ class UserPreferencesEditTestCase(UserPreferencesTestCase):
         login_as_user(self.staff, self.client)
         response = self.client.post(self.url,
                                     data={
+                                        'revision': RegistrationForm.registration_revision(self.user_prefs),
                                         'shirt_size': 'XXL',
                                         'shirt_type': 'm',
                                         'contact': self.user_prefs.contact,
@@ -510,11 +529,12 @@ class RegisterViewTestCase(TestCase):
         self.assertEqual(UserPreferences.objects.filter(user=self.normal).count(), 1)
 
     def test_post_user_already_registered(self):
-        create_user_preferences(self.normal, self.zosia)
+        prefs = create_user_preferences(self.normal, self.zosia)
         self.assertEqual(UserPreferences.objects.filter(user=self.normal).count(), 1)
         login_as_user(self.normal, self.client)
         response = self.client.post(self.url,
                                     data={
+                                        'revision': RegistrationForm.registration_revision(prefs),
                                         'contact': 'fb: me',
                                         'shirt_size': 'S',
                                         'shirt_type': 'm',
@@ -523,14 +543,17 @@ class RegisterViewTestCase(TestCase):
                                     follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(UserPreferences.objects.filter(user=self.normal).count(), 1)
+        prefs.refresh_from_db()
+        self.assertEqual(prefs.contact, 'fb: me')
 
     def test_post_user_cannot_change_accommodation_after_paid(self):
-        create_user_preferences(self.normal, self.zosia, accommodation_day_1=False, shirt_size='M',
-                                payment_accepted=True)
+        prefs = create_user_preferences(self.normal, self.zosia, accommodation_day_1=False, shirt_size='M',
+                                        payment_accepted=True)
         self.assertEqual(UserPreferences.objects.filter(user=self.normal).count(), 1)
         login_as_user(self.normal, self.client)
         response = self.client.post(self.url,
                                     data={
+                                        'revision': RegistrationForm.registration_revision(prefs),
                                         'accommodation_day_1': True,
                                         'shirt_size': 'M',
                                         'shirt_type': 'm',
@@ -542,6 +565,7 @@ class RegisterViewTestCase(TestCase):
         prefs = UserPreferences.objects.filter(user=self.normal).first()
         self.assertFalse(prefs.accommodation_day_1)
         self.assertEqual(prefs.shirt_size, 'M')
+        self.assertEqual(prefs.contact, 'fb: me')
 
 
 class ProfileViewTestCase(TestCaseWithReact):

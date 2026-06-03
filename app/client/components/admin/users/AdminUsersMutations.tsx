@@ -1,6 +1,8 @@
 import { showCustomToast } from "@client/components/CustomToast";
+import type { UserPreferences } from "@client/templates/AdminUsersPreferences";
 import { zosiaApi, zosiaApiRoutes } from "@client/utils/zosiaApi";
 import { useMutation } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 
 export const useTogglePaymentAcceptedMutation = (
   togglePaymentAcceptedCommandName: string,
@@ -10,11 +12,17 @@ export const useTogglePaymentAcceptedMutation = (
   ) => void,
 ) => {
   return useMutation({
-    mutationFn: async (userPreferencesId: number) => {
+    mutationFn: async ({
+      id,
+      price,
+      paymentAccepted,
+    }: Pick<UserPreferences, "id" | "price" | "paymentAccepted">) => {
       return await zosiaApi.post<{ msg: string; status: boolean }>(
         zosiaApiRoutes.adminUserPreferencesEdit,
         {
-          key: userPreferencesId,
+          key: id,
+          expected_price: price,
+          expected_paid: String(paymentAccepted),
           command: togglePaymentAcceptedCommandName,
         },
         {
@@ -24,12 +32,17 @@ export const useTogglePaymentAcceptedMutation = (
         },
       );
     },
-    onSuccess: (data, userPreferencesId) => {
-      onPaymentAcceptedChange(userPreferencesId, data.data.status);
+    onSuccess: (data, { id }) => {
+      onPaymentAcceptedChange(id, data.data.status);
       showCustomToast("success", data.data.msg);
     },
     onError: (error) => {
-      showCustomToast("error", "Error while changing bonus.");
+      showCustomToast(
+        "error",
+        isAxiosError(error) && error.response?.status === 409
+          ? error.response.data.msg
+          : "Error while changing payment status.",
+      );
       console.error(error);
     },
   });

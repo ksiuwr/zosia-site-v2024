@@ -62,10 +62,17 @@ from server.utils.constants import (
 )
 from server.utils.forms import errors_format
 from server.utils.recaptcha import is_recaptcha_valid
-from server.utils.sites import get_site
+from server.utils.sites import get_site, site_atomic
 from server.utils.views import csv_response
 
 logger = logging.getLogger(__name__)
+
+
+def redirect_to_fresh_form(request):
+    # Rendering the rejected form would keep its old revision, and reloading that page would resend it
+    messages.error(request, _("This registration has changed since you opened the page. "
+                              "The form now shows the current data, please make your changes again."))
+    return redirect(request.path)
 
 
 class ReactLoginView(LoginView):
@@ -347,24 +354,36 @@ def user_preferences_edit(request, pk=None):
 
     if request.method == 'POST':
         if form.is_valid():
-            form.save()
-            messages.success(request, _("Form saved!"))
-
-            return redirect(reverse('user_preferences_index'))
+            try:
+                form.save()
+            except ValidationError as ex:
+                error = "; ".join(ex.messages)
+            else:
+                messages.success(request, _("Form saved!"))
+                return redirect(reverse('user_preferences_index'))
         else:
-            messages.error(request, errors_format(form))
+            error = errors_format(form)
+
+        if form.is_stale:
+            return redirect_to_fresh_form(request)
+        messages.error(request, error)
 
     return AdminUsersPreferencesEdit(form=form, user=user).render(request)
 
 
 @staff_member_required()
 @require_http_methods(['POST'])
+@site_atomic
 def user_preferences_admin_edit(request):
     user_preferences_id = request.POST.get('key', None)
-    user_preferences = get_object_or_404(UserPreferences, pk=user_preferences_id)
+    user_preferences = get_object_or_404(UserPreferences.objects.select_for_update(no_key=True),
+                                         pk=user_preferences_id)
     command = request.POST.get('command', False)
 
     if command == ADMIN_USER_PREFERENCES_COMMAND_TOGGLE_PAYMENT:
+        if (request.POST.get('expected_price') != str(user_preferences.price)
+                or request.POST.get('expected_paid') != str(user_preferences.payment_accepted).lower()):
+            return JsonResponse({'msg': _("Price or payment status changed. Reload before continuing.")}, status=409)
         status = user_preferences.toggle_payment_accepted()
         user_preferences.save(update_fields=['payment_accepted'])
 
@@ -434,13 +453,17 @@ def register(request):
             try:
                 form.call(zosia, not is_user_already_registered)
             except ValidationError as ex:
-                messages.error(request, "; ".join(ex.messages))
+                error = "; ".join(ex.messages)
             else:
                 messages.success(request, _("Preferences saved!"))
 
                 return redirect(reverse('accounts_profile'))
         else:
-            messages.error(request, errors_format(form))
+            error = errors_format(form)
+
+        if form.is_stale:
+            return redirect_to_fresh_form(request)
+        messages.error(request, error)
 
     return Register(
         form=form,

@@ -1,12 +1,12 @@
+import type { UserPreferences } from "@client/templates/AdminUsersPreferences";
 import React from "react";
 import { AdminTableCheckbox } from "../tables/AdminTableCheckbox";
 import { useTogglePaymentAcceptedMutation } from "./AdminUsersMutations";
 
 interface AdminUsersPreferencesPaymentStatus {
-  userPreferencesId: number;
+  preferences: UserPreferences;
   togglePaymentAcceptedCommand: string;
 
-  paymentAccepted: boolean;
   onPaymentAcceptedChange: (
     userPreferencesId: number,
     newPaymentAccepted: boolean,
@@ -14,9 +14,8 @@ interface AdminUsersPreferencesPaymentStatus {
 }
 
 export const AdminUsersPreferencesPaymentStatus = ({
-  userPreferencesId,
+  preferences,
   togglePaymentAcceptedCommand,
-  paymentAccepted,
   onPaymentAcceptedChange,
 }: AdminUsersPreferencesPaymentStatus) => {
   const togglePaymentAcceptedMutation = useTogglePaymentAcceptedMutation(
@@ -26,9 +25,9 @@ export const AdminUsersPreferencesPaymentStatus = ({
 
   return (
     <AdminTableCheckbox
-      isChecked={paymentAccepted}
+      isChecked={preferences.paymentAccepted}
       isPending={togglePaymentAcceptedMutation.isPending}
-      onToggle={() => togglePaymentAcceptedMutation.mutate(userPreferencesId)}
+      onToggle={() => togglePaymentAcceptedMutation.mutate(preferences)}
     />
   );
 };

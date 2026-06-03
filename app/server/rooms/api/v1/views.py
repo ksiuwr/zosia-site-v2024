@@ -47,16 +47,14 @@ class RoomViewSet(ModelViewSet):
     @action(detail=True, methods=["POST"])
     def hide(self, request, pk):
         room = self.get_object()
-        room.hidden = True
-        room.save(update_fields=["hidden"])
+        room.set_hidden(True)
 
         return Response(self.get_serializer(room).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["POST"])
     def unhide(self, request, pk):
         room = self.get_object()
-        room.hidden = False
-        room.save(update_fields=["hidden"])
+        room.set_hidden(False)
 
         return Response(self.get_serializer(room).data, status=status.HTTP_200_OK)
 

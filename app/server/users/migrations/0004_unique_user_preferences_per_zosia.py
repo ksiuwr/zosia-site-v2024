@@ -11,7 +11,7 @@ def remove_duplicate_preferences(apps, schema_editor):
     for user_preferences in preferences.order_by('-payment_accepted', 'pk'):
         key = (user_preferences.user_id, user_preferences.zosia_id)
         if key in seen:
-            user_preferences.delete()
+            user_preferences.delete(using=schema_editor.connection.alias)
         else:
             seen.add(key)
 
