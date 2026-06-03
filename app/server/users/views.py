@@ -426,19 +426,20 @@ def register(request):
 
     form_args = {}
     before_discounts = False
-    discount = None
+    discount_round = None
     if user_prefs is not None:
         form_args['instance'] = user_prefs
-        discount = zosia.get_discount_for_round(
-            user_prefs.discount_round
-        )
+        discount_round = user_prefs.discount_round
     else:
-        discount = zosia.get_discount_for_round(
-            UserPreferences.get_current_discount_round(zosia)
-        )
+        discount_round = UserPreferences.get_current_discount_round(zosia)
         before_discounts = zosia.first_discount_limit == 0
 
-    form = UserPreferencesForm(request.user, request.POST or None, **form_args)
+    form = UserPreferencesForm(
+        request.user,
+        request.POST or None,
+        discount_offer_round=discount_round,
+        **form_args
+    )
 
     if user_prefs:
         form.fields['is_student'].disabled = True
@@ -451,9 +452,12 @@ def register(request):
     if request.method == 'POST':
         if form.is_valid():
             try:
-                form.call(zosia, not is_user_already_registered)
+                form.call(zosia, not is_user_already_registered, form.get_discount_offer_round())
             except ValidationError as ex:
                 error = "; ".join(ex.messages)
+                if not is_user_already_registered:
+                    discount_round = UserPreferences.get_current_discount_round(zosia)
+                    form.set_discount_offer_round(discount_round, update_bound_data=True)
             else:
                 messages.success(request, _("Preferences saved!"))
 
@@ -470,7 +474,7 @@ def register(request):
         zosia=zosia,
         is_user_already_registered=is_user_already_registered,
         paid=paid,
-        discount=discount,
+        discount=zosia.get_discount_for_round(discount_round),
         before_discounts=before_discounts
     ).render(request)
 
