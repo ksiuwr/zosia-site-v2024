@@ -576,6 +576,17 @@ class ProfileViewTestCase(TestCaseWithReact):
         response = self.client.get(self.url)
         self.assertEqual(response.context_data.payment_account, self.zosia)
 
+    def test_account_shown_to_organizer_before_payment_start_when_allowed(self):
+        organizer = create_user(1, person_type=UserInternals.PERSON_ORGANIZER)
+        create_user_preferences(organizer, self.zosia)
+        self.zosia.payment_start = timedelta_since_now(days=1)
+        self.zosia.organizers_can_always_pay = True
+        self.zosia.save()
+
+        login_as_user(organizer, self.client)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context_data.payment_account, self.zosia)
+
 
 class DeletePersonalDataTestCase(TestCaseWithReact):
     def setUp(self):
