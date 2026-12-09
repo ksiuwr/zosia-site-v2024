@@ -12,7 +12,7 @@ from django.urls import reverse
 from .actions import DeletePersonalData
 from .forms import UserPreferencesForm
 from .models import Organization, User, UserPreferences
-from .templates import AdminDeletePersonalData
+from .templates import AdminDeletePersonalData, Profile
 from server.blog.models import BlogPost
 from server.boardgames.models import Boardgame, Vote
 from server.conferences.models import Place, Transport, Zosia
@@ -542,6 +542,39 @@ class RegisterViewTestCase(TestCase):
         prefs = UserPreferences.objects.filter(user=self.normal).first()
         self.assertFalse(prefs.accommodation_day_1)
         self.assertEqual(prefs.shirt_size, 'M')
+
+
+class ProfileViewTestCase(TestCaseWithReact):
+    def setUp(self):
+        super().setUp()
+        self.normal = create_user(0)
+        self.zosia = create_zosia(active=True)
+        create_user_preferences(self.normal, self.zosia)
+        self.url = reverse('accounts_profile')
+        login_as_user(self.normal, self.client)
+
+    def test_account_shown_when_payment_start_not_set(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertReactTemplateUsed(response, Profile)
+        self.assertEqual(response.context_data.payment_account, self.zosia)
+        self.assertContains(response, self.zosia.account_number)
+
+    def test_account_hidden_before_payment_start(self):
+        self.zosia.payment_start = timedelta_since_now(days=1)
+        self.zosia.save()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context_data.payment_account)
+        self.assertNotContains(response, self.zosia.account_number)
+
+    def test_account_shown_after_payment_start(self):
+        self.zosia.payment_start = timedelta_since_now(days=-1)
+        self.zosia.save()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.context_data.payment_account, self.zosia)
 
 
 class DeletePersonalDataTestCase(TestCaseWithReact):

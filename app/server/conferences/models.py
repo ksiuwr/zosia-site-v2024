@@ -153,6 +153,9 @@ class Zosia(models.Model):
         default=0
     )
 
+    payment_start = models.DateTimeField(
+        verbose_name=_('Payment start date'), null=True, blank=True
+    )
     account_number = models.CharField(
         max_length=34,
         validators=[validate_iban],
@@ -213,6 +216,10 @@ class Zosia(models.Model):
     @property
     def is_rooming_over(self):
         return self.rooming_end < now()
+
+    @property
+    def is_payment_open(self):
+        return self.payment_start is None or self.payment_start <= now()
 
     @property
     def is_lectures_open(self):

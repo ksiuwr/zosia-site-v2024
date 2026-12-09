@@ -26,10 +26,14 @@ export const Template = (props: templates.Profile) => {
                   paymentAccepted={props.preferences.payment_accepted}
                   price={props.price}
                   transferTitle={props.transfer_title}
-                  accountNumber={props.zosia.account_number}
-                  accountBank={props.zosia.account_bank}
-                  accountOwner={props.zosia.account_owner}
-                  accountAddress={props.zosia.account_address}
+                  account={
+                    props.payment_account && {
+                      number: props.payment_account.account_number,
+                      bank: props.payment_account.account_bank,
+                      owner: props.payment_account.account_owner,
+                      address: props.payment_account.account_address,
+                    }
+                  }
                   discountRound={props.preferences.discount_round}
                   isStudent={props.preferences.is_student}
                 />
