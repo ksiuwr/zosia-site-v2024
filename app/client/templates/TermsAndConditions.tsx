@@ -7,7 +7,7 @@ import React from "react";
 import Markdown from "react-markdown";
 
 const termsAndConditionsMarkdown = (site: SiteConfig) => `
-Ostatnia aktualizacja: 19:30 13/11/2025
+Ostatnia aktualizacja: 16:22 10/12/2026
 
 ## I. Informacje ogólne
 
