@@ -52,7 +52,7 @@ Organizator decyduje o dostępności i doborze gier planszowych. Preferencje ucz
 ## III. Rejestracja i płatności
 
 ### 7. Zgłoszenie i opłata
-Rejestracja odbywa się poprzez formularz na stronie. Dane do przelewu są udostępniane w profilu uczestnika od dnia rozpoczęcia płatności. Rezerwacja miejsca następuje po zaksięgowaniu wpłaty.
+Rejestracja odbywa się poprzez formularz na stronie. Dane do przelewu są udostępniane w profilu uczestnika od dnia rozpoczęcia płatności.
 
 ### 8. Odstąpienie od umowy (14 dni)
 Uczestnik może zrezygnować w ciągu **14 dni** od zakupu, bez podania przyczyny. Zwrot następuje w ciągu 14 dni od zgłoszenia rezygnacji.

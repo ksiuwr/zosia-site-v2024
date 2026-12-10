@@ -50,15 +50,6 @@ Transfer title: **${transferTitle}**\\
 ${accountMarkdown(account, paymentStart)}
 `;
 
-const payWhen = (account: PaymentAccount | null, paymentStart: Date | null) => {
-  if (account) {
-    return "immediately";
-  }
-  return paymentStart
-    ? `as soon as payments open on ${getLocalDateTime(paymentStart)}`
-    : "as soon as the account number is announced";
-};
-
 export const ProfilePaymentSection = ({
   paymentAccepted,
   price,
@@ -92,9 +83,9 @@ export const ProfilePaymentSection = ({
           </Alert>
           {discountRound > 0 && isStudent && (
             <Alert type="warning">
-              Your total price includes a discount. You should pay for the
-              conference {payWhen(account, paymentStart)} so as not to lose your
-              discount.
+              Your total price includes a discount. Please pay for the
+              conference as soon as possible, as a significantly delayed payment
+              may result in losing your discount.
             </Alert>
           )}
           <Alert type="info">
