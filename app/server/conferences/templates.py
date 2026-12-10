@@ -12,7 +12,8 @@ from server.users.models import UserPreferences
 @template
 class HomePage(NamedTuple):
     zosia: Pick[Zosia, Literal['start_date', 'registration_start', 'registration_end', 'registration_suspended',
-                               'lecture_registration_start', 'lecture_registration_end', 'rooming_start', 'rooming_end', 'dates_are_tba']]
+                               'lecture_registration_start', 'lecture_registration_end', 'rooming_start', 'rooming_end', 'dates_are_tba',
+                               'payment_start']]
     sponsors: List[Pick[Sponsor, Literal['name', 'is_active', 'url', 'path_to_logo', 'path_to_logo_dark_mode', 'sponsor_type']]]
     place: Pick[Place, Literal['name', 'address', 'url']]
     gapi_key: str
@@ -112,6 +113,7 @@ class StatisticsTransportData(NamedTuple):
 class AdminStatistics(NamedTuple):
     num_of_registered_users: int
     num_of_vegetarians: int
+    num_of_vegans: int
     num_of_students: int
     discount_data: StatisticsDiscountData
     user_preferences_data: StatisticsUserPreferencesData

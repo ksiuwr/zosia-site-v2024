@@ -43,7 +43,7 @@ const SITES: Record<string, SiteConfig> = {
     lightTheme: ZOSIA_LIGHT_THEME,
     darkTheme: ZOSIA_DARK_THEME,
     darkenBanner: true,
-    showShirtType: true,
+    showShirtType: false,
     showDiscountInfo: true,
     termsTitle:
       "Regulamin Zimowego Obozu Studentów Informatyki A oraz warunki sprzedaży",

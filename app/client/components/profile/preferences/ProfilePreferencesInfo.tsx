@@ -4,6 +4,7 @@ import Markdown from "react-markdown";
 
 export interface ProfilePreferencesInfoProps {
   vegetarian: boolean;
+  vegan: boolean;
   shirtType: string;
   shirtSize: string;
   transport?: string;
@@ -14,6 +15,7 @@ export interface ProfilePreferencesInfoProps {
 
 const preferencesInfoMarkdown = ({
   vegetarian,
+  vegan,
   shirtType,
   shirtSize,
   transport,
@@ -32,6 +34,7 @@ Organization: **${organization || "You haven't selected any organization"}**
 Transport: **${transportDisplay}**
 Transport baggage: **${transportBaggage ? "Yes" : "No"}**
 Vegetarian: **${vegetarian ? "Yes" : "No"}**
+Vegan: **${vegan ? "Yes" : "No"}**
 T-shirt: **${[shirtType, shirtSize].filter(Boolean).join(" ")}**
 `;
 };

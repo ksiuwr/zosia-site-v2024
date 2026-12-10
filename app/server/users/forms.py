@@ -196,6 +196,7 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
             'contact',
             'information',
             'vegetarian',
+            'vegan',
             'shirt_size',
             'shirt_type',
             'terms_accepted'
@@ -302,6 +303,7 @@ class UserPreferencesAdminForm(UserPreferencesWithTransportForm):
             'breakfast_day_3',
             'breakfast_day_4',
             'vegetarian',
+            'vegan',
             'discount_round'
         ]
 

@@ -18,6 +18,8 @@ export const Template = (props: templates.AdminStatistics) => {
             <strong>Students: </strong> {props.num_of_students}
             <br />
             <strong>Vegetarians: </strong> {props.num_of_vegetarians}
+            <br />
+            <strong>Vegans: </strong> {props.num_of_vegans}
           </p>
         </div>
 

@@ -59,6 +59,11 @@ export const Template = (props: templates.HomePage) => {
             roomingEndDate={
               props.zosia.rooming_end ? new Date(props.zosia.rooming_end) : null
             }
+            paymentStartDate={
+              props.zosia.payment_start
+                ? new Date(props.zosia.payment_start)
+                : null
+            }
             placeName={props.place.name}
             placeAddress={props.place.address}
             placeUrl={props.place.url}

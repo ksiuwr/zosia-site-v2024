@@ -85,7 +85,7 @@ class Register(NamedTuple):
 
 @template
 class Profile(NamedTuple):
-    zosia: Pick[Zosia, Literal['registration_suspended']]
+    zosia: Pick[Zosia, Literal['registration_suspended', 'payment_start']]
     # None until the payment start date passes
     payment_account: Optional[
         Pick[Zosia, Literal['account_number', 'account_bank', 'account_owner', 'account_address']]
@@ -97,6 +97,7 @@ class Profile(NamedTuple):
             'discount_round',
             'is_student',
             'vegetarian',
+            'vegan',
             'transport.name',
             'transport.departure_time',
             'transport_baggage',

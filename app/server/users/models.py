@@ -206,6 +206,7 @@ class UserPreferences(models.Model):
         )
     )
     vegetarian = models.BooleanField(default=False)
+    vegan = models.BooleanField(default=False)
     # Set by admin after checking payment
     payment_accepted = models.BooleanField(default=False)
 
