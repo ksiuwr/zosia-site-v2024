@@ -122,8 +122,11 @@ def profile(request):
         rooming_start_time = current_prefs.rooming_start_time
         organization = current_prefs.organization
 
+    payment_account = current_zosia if current_zosia and current_zosia.is_user_payment_open(user) else None
+
     return Profile(
         zosia=current_zosia,
+        payment_account=payment_account,
         preferences=current_prefs,
 
         price=price,

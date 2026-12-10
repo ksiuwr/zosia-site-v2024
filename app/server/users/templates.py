@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Literal, NamedTuple
+from typing import List, Literal, NamedTuple, Optional
 from reactivated import Pick, template
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm
 
@@ -85,8 +85,10 @@ class Register(NamedTuple):
 
 @template
 class Profile(NamedTuple):
-    zosia: Pick[
-        Zosia, Literal['account_number', 'account_bank', 'account_owner', 'account_address', 'registration_suspended']
+    zosia: Pick[Zosia, Literal['registration_suspended']]
+    # None until the payment start date passes
+    payment_account: Optional[
+        Pick[Zosia, Literal['account_number', 'account_bank', 'account_owner', 'account_address']]
     ]
     preferences: Pick[
         UserPreferences,

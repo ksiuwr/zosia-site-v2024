@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Transport, Zosia
+from server.utils.constants import UserInternals
 from server.utils.test_helpers import create_transport, create_user, create_user_preferences, create_zosia
 from server.utils.time_manager import now, time_point
 
@@ -56,6 +57,28 @@ class ZosiaTestCase(TestCase):
 
         result = self.active.can_user_choose_room(user_prefs, time=time_point(2016, 12, 22, 23, 58))
         self.assertTrue(result)
+
+    def test_organizers_can_always_pay(self):
+        organizer = create_user(1, person_type=UserInternals.PERSON_ORGANIZER)
+        privileged = create_user(2, person_type=UserInternals.PERSON_PRIVILEGED)
+        self.active.payment_start = now() + timedelta(days=1)
+        self.assertFalse(self.active.is_user_payment_open(organizer))
+
+        self.active.organizers_can_always_pay = True
+        self.assertTrue(self.active.is_user_payment_open(organizer))
+        self.assertFalse(self.active.is_user_payment_open(privileged))
+        self.assertFalse(self.active.is_user_payment_open(self.normal))
+
+    def test_privileged_can_always_pay(self):
+        organizer = create_user(1, person_type=UserInternals.PERSON_ORGANIZER)
+        privileged = create_user(2, person_type=UserInternals.PERSON_PRIVILEGED)
+        self.active.payment_start = now() + timedelta(days=1)
+        self.assertFalse(self.active.is_user_payment_open(privileged))
+
+        self.active.privileged_can_always_pay = True
+        self.assertTrue(self.active.is_user_payment_open(privileged))
+        self.assertFalse(self.active.is_user_payment_open(organizer))
+        self.assertFalse(self.active.is_user_payment_open(self.normal))
 
 
 class TransportTestCase(TestCase):

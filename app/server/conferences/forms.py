@@ -42,6 +42,7 @@ class ZosiaForm(forms.ModelForm):
             "lecture_registration_end": UTCDateTimePickerField,
             "rooming_start": UTCDateTimePickerField,
             "rooming_end": UTCDateTimePickerField,
+            "payment_start": UTCDateTimePickerField,
         }
 
     def __init__(self, *args, **kwargs):
