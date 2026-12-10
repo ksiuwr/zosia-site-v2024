@@ -69,11 +69,11 @@ class OrganizationNameListFilter(admin.SimpleListFilter):
 @admin.register(UserPreferences)
 class UserPreferencesAdmin(admin.ModelAdmin):
     list_display = ('user', 'is_student', 'payment_accepted', 'organization_name', 'accommodation_day_1',
-                    'accommodation_day_2', 'accommodation_day_3', 'vegetarian',
+                    'accommodation_day_2', 'accommodation_day_3', 'vegetarian', 'vegan',
                     'bonus_minutes', 'discount_round')
     readonly_fields = ('user', 'zosia', 'terms_accepted')
     list_filter = ('payment_accepted', 'is_student', OrganizationNameListFilter, 'accommodation_day_1',
-                   'accommodation_day_2', 'accommodation_day_3', 'vegetarian', 'discount_round')
+                   'accommodation_day_2', 'accommodation_day_3', 'vegetarian', 'vegan', 'discount_round')
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(

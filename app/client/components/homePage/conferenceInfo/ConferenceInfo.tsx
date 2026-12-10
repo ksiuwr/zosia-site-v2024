@@ -16,6 +16,8 @@ interface ConferenceInfoProps {
   roomingStartDate: Date | null;
   roomingEndDate: Date | null;
 
+  paymentStartDate: Date | null;
+
   placeName: string;
   placeAddress: string;
   placeUrl: string;
@@ -31,6 +33,7 @@ export const ConferenceInfo = ({
   lectureRegistrationEndDate,
   roomingStartDate,
   roomingEndDate,
+  paymentStartDate,
   placeName,
   placeAddress,
   placeUrl,
@@ -55,6 +58,13 @@ export const ConferenceInfo = ({
                 title="Registration"
                 dates_are_tba={dates_are_tba}
               />
+              {paymentStartDate && (
+                <EventDates
+                  startDate={paymentStartDate}
+                  title="Payments"
+                  dates_are_tba={dates_are_tba}
+                />
+              )}
               {lectureRegistrationStartDate && lectureRegistrationEndDate && (
                 <EventDates
                   startDate={lectureRegistrationStartDate}

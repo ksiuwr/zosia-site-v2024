@@ -122,7 +122,20 @@ export const Template = (props: templates.Register) => {
 
           <BasicFormField field={form.fields.contact} />
           <BasicFormField field={form.fields.information} />
-          <BasicFormField field={form.fields.vegetarian} />
+          <BasicFormField
+            field={form.fields.vegetarian}
+            onCheckboxChange={(field, checked) => {
+              field.handler(checked);
+              if (checked) form.fields.vegan.handler(false);
+            }}
+          />
+          <BasicFormField
+            field={form.fields.vegan}
+            onCheckboxChange={(field, checked) => {
+              field.handler(checked);
+              if (checked) form.fields.vegetarian.handler(false);
+            }}
+          />
           <BasicFormField field={form.fields.shirt_size} />
           {site.showShirtType ? (
             <BasicFormField field={form.fields.shirt_type} />

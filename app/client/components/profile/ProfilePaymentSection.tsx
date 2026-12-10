@@ -1,3 +1,4 @@
+import { getLocalDateTime } from "@client/utils/time";
 import React from "react";
 import Markdown from "react-markdown";
 import { Alert } from "../alert/Alert";
@@ -16,28 +17,37 @@ interface ProfilePaymentsSectionProps {
   transferTitle: string;
   // null until the organizers open payments
   account: PaymentAccount | null;
+  paymentStart: Date | null;
 
   discountRound: number;
   isStudent: boolean;
 }
 
-const accountMarkdown = (account: PaymentAccount | null) =>
-  account
-    ? `Account number: **${account.number}**  
-(Check if bank name is correct: **${account.bank}**)  
-Receiver name: **${account.owner}**  
-Receiver address: **${account.address}**`
+const accountMarkdown = (
+  account: PaymentAccount | null,
+  paymentStart: Date | null,
+) => {
+  if (account) {
+    return `Account number: **${account.number}**\\
+(Check if bank name is correct: **${account.bank}**)\\
+Receiver name: **${account.owner}**\\
+Receiver address: **${account.address}**`;
+  }
+
+  return paymentStart
+    ? `Account number: **will be available on ${getLocalDateTime(paymentStart)}**`
     : "Account number: **will be announced later**";
+};
 
 const paymentInformationMarkdown = (
   price: number,
   transferTitle: string,
   account: PaymentAccount | null,
+  paymentStart: Date | null,
 ) => `
-*Payment information for money transfer*  
-Total price: **${price} PLN**  
-Transfer title: **${transferTitle}**  
-${accountMarkdown(account)}
+Total price: **${price} PLN**\\
+Transfer title: **${transferTitle}**\\
+${accountMarkdown(account, paymentStart)}
 `;
 
 export const ProfilePaymentSection = ({
@@ -45,6 +55,7 @@ export const ProfilePaymentSection = ({
   price,
   transferTitle,
   account,
+  paymentStart,
   discountRound,
   isStudent,
 }: ProfilePaymentsSectionProps) => {
@@ -57,7 +68,12 @@ export const ProfilePaymentSection = ({
         <>
           <div className="prose mb-3">
             <Markdown>
-              {paymentInformationMarkdown(price, transferTitle, account)}
+              {paymentInformationMarkdown(
+                price,
+                transferTitle,
+                account,
+                paymentStart,
+              )}
             </Markdown>
           </div>
           <Alert type="warning">
@@ -67,12 +83,9 @@ export const ProfilePaymentSection = ({
           </Alert>
           {discountRound > 0 && isStudent && (
             <Alert type="warning">
-              Your total price includes a discount. You should pay for the
-              conference{" "}
-              {account
-                ? "immediately"
-                : "as soon as the account number is announced"}{" "}
-              so as not to lose your discount.
+              Your total price includes a discount. Please pay for the
+              conference as soon as possible, as a significantly delayed payment
+              may result in losing your discount.
             </Alert>
           )}
           <Alert type="info">

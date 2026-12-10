@@ -455,14 +455,14 @@ def list_csv_preferences_all(request):
                                                                     "user__first_name")
     header = ("User", "Student", "Organization", "Paid", "Baggage Transport", "AccommodationDay1", "AccommodationDay2",
               "AccommodationDay3", "DinnerDay1", "BreakfastDay2", "DinnerDay2", "BreakfastDay3",
-              "DinnerDay3", "BreakfastDay4", "Vegetarian", "ShirtSize", "ShirtType")
+              "DinnerDay3", "BreakfastDay4", "Vegetarian", "Vegan", "ShirtSize", "ShirtType")
     data_list = [(
         str(p.user), str(p.is_student), ("" if p.organization is None else str(p.organization.name)),
         str(p.payment_accepted), str(p.transport_baggage),
         str(p.accommodation_day_1), str(p.accommodation_day_2), str(p.accommodation_day_3),
         str(p.dinner_day_1),
         str(p.breakfast_day_2), str(p.dinner_day_2), str(p.breakfast_day_3), str(p.dinner_day_3),
-        str(p.breakfast_day_4), str(p.vegetarian), str(p.get_shirt_size_display()),
+        str(p.breakfast_day_4), str(p.vegetarian), str(p.vegan), str(p.get_shirt_size_display()),
         str(p.get_shirt_type_display())
     ) for p in prefs
     ]
@@ -476,13 +476,13 @@ def list_csv_preferences_paid(request):
         .order_by("user__last_name", "user__first_name")
     header = ("User", "Student", "Organization", "Baggage Transport", "AccommodationDay1", "AccommodationDay2",
               "AccommodationDay3", "DinnerDay1", "BreakfastDay2", "DinnerDay2", "BreakfastDay3",
-              "DinnerDay3", "BreakfastDay4", "Vegetarian", "ShirtSize", "ShirtType")
+              "DinnerDay3", "BreakfastDay4", "Vegetarian", "Vegan", "ShirtSize", "ShirtType")
     data_list = [(
         str(p.user), str(p.is_student), ("" if p.organization is None else str(p.organization.name)),
         str(p.transport_baggage),
         str(p.accommodation_day_1), str(p.accommodation_day_2), str(p.accommodation_day_3),
         str(p.dinner_day_1), str(p.breakfast_day_2), str(p.dinner_day_2), str(p.breakfast_day_3),
-        str(p.dinner_day_3), str(p.breakfast_day_4), str(p.vegetarian),
+        str(p.dinner_day_3), str(p.breakfast_day_4), str(p.vegetarian), str(p.vegan),
         str(p.get_shirt_size_display()),
         str(p.get_shirt_type_display())
     ) for p in prefs

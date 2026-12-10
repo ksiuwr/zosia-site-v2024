@@ -49,7 +49,7 @@ def export_data(request):
                 'organization__name', 'transport__name', 'transport__departure_time',
                 'accommodation_day_1', 'dinner_day_1', 'accommodation_day_2', 'breakfast_day_2',
                 'dinner_day_2', 'accommodation_day_3', 'breakfast_day_3', 'dinner_day_3',
-                'breakfast_day_4', 'contact', 'information', 'vegetarian', 'payment_accepted',
+                'breakfast_day_4', 'contact', 'information', 'vegetarian', 'vegan', 'payment_accepted',
                 'shirt_size', 'shirt_type', 'is_student', 'transport_baggage')
 
     lectures = Lecture.objects \
@@ -318,11 +318,13 @@ def statistics(request):
 
     # other data
     vegetarians = user_prefs.filter(vegetarian=True).count()
+    vegans = user_prefs.filter(vegan=True).count()
     students = user_prefs.filter(is_student=True).count()
 
     return AdminStatistics(
         num_of_registered_users=prefs_count,
         num_of_vegetarians=vegetarians,
+        num_of_vegans=vegans,
         num_of_students=students,
         discount_data=StatisticsDiscountData(
             num_of_taken_discounts_per_round=[discounts.count(x) for x in (1, 2, 3)],

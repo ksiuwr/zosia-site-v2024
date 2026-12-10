@@ -3,7 +3,7 @@ import React from "react";
 
 interface EventDatesProps {
   startDate: Date;
-  endDate: Date;
+  endDate?: Date;
   title: string;
   dates_are_tba: boolean;
 }
@@ -22,8 +22,12 @@ export const EventDates = ({
       ) : (
         <>
           <span>{`Start: ${getLocalDateTime(startDate)}`}</span>
-          <br />
-          <span>{`End: ${getLocalDateTime(endDate)}`}</span>
+          {endDate && (
+            <>
+              <br />
+              <span>{`End: ${getLocalDateTime(endDate)}`}</span>
+            </>
+          )}
         </>
       )}
     </div>

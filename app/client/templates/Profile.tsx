@@ -34,6 +34,11 @@ export const Template = (props: templates.Profile) => {
                       address: props.payment_account.account_address,
                     }
                   }
+                  paymentStart={
+                    props.zosia.payment_start
+                      ? new Date(props.zosia.payment_start)
+                      : null
+                  }
                   discountRound={props.preferences.discount_round}
                   isStudent={props.preferences.is_student}
                 />
@@ -59,6 +64,7 @@ export const Template = (props: templates.Profile) => {
                 <ProfilePreferencesSection
                   preferences={{
                     vegetarian: props.preferences?.vegetarian,
+                    vegan: props.preferences?.vegan,
                     shirtType: site.showShirtType ? props.shirt_type : "",
                     shirtSize: props.shirt_size,
                     transport: props.preferences?.transport?.name,
