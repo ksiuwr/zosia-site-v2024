@@ -385,6 +385,38 @@ class RegisterViewTestCase(TestCase):
         self.zosia = create_zosia(active=True)
         self.url = reverse('user_zosia_register')
 
+    def student_registration_data(self, shown_discount, **override):
+        data = {
+            'is_student': True,
+            'student_number': '12345',
+            'dinner_day_1': True,
+            'accommodation_day_1': True,
+            'breakfast_day_2': True,
+            'contact': 'fb: student',
+            'shirt_size': 'S',
+            'shirt_type': 'm',
+            'terms_accepted': True,
+            'shown_discount': shown_discount,
+        }
+        data.update(override)
+        return data
+
+    def set_discounts(self, **discounts):
+        for name, value in discounts.items():
+            setattr(self.zosia, name, value)
+        self.zosia.save()
+
+    def assertMustConfirmDiscount(self, response, discount):
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(UserPreferences.objects.filter(user=self.normal).exists())
+        self.assertContains(response, 'Your discount has changed')
+        self.assertContains(response, f'name="shown_discount" value="{discount}"')
+
+    def assertRegisteredWithRound(self, response, discount_round):
+        self.assertRedirects(response, reverse('accounts_profile'))
+        prefs = UserPreferences.objects.get(user=self.normal)
+        self.assertEqual(prefs.discount_round, discount_round)
+
     def test_get_no_user(self):
         response = self.client.get(self.url, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -508,6 +540,86 @@ class RegisterViewTestCase(TestCase):
                                     follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(UserPreferences.objects.filter(user=self.normal).count(), 1)
+
+    def test_post_student_registers_with_shown_discount(self):
+        self.set_discounts(first_discount=10, first_discount_limit=1)
+        login_as_user(self.normal, self.client)
+
+        self.assertContains(self.client.get(self.url), 'name="shown_discount" value="10"')
+        response = self.client.post(self.url, data=self.student_registration_data(10))
+        self.assertRegisteredWithRound(response, 1)
+
+    def test_post_student_must_confirm_when_discount_disappears(self):
+        self.set_discounts(first_discount=10, first_discount_limit=0)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(
+            self.url, data=self.student_registration_data(10, contact='fb: stale form'))
+        self.assertMustConfirmDiscount(response, 0)
+        self.assertContains(response, 'fb: stale form')
+
+        response = self.client.post(self.url, data=self.student_registration_data(0))
+        self.assertRegisteredWithRound(response, 0)
+
+    def test_post_student_must_confirm_when_discount_is_downgraded_to_second_round(self):
+        self.set_discounts(first_discount=10, first_discount_limit=1,
+                           second_discount=5, second_discount_limit=1)
+        create_user_preferences(create_user(3), self.zosia, is_student=True, discount_round=1)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(self.url, data=self.student_registration_data(10))
+        self.assertMustConfirmDiscount(response, 5)
+
+        response = self.client.post(self.url, data=self.student_registration_data(5))
+        self.assertRegisteredWithRound(response, 2)
+
+    def test_post_student_must_confirm_when_discount_improves(self):
+        self.set_discounts(first_discount=10, first_discount_limit=1)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(self.url, data=self.student_registration_data(0))
+        self.assertMustConfirmDiscount(response, 10)
+
+    def test_post_student_does_not_confirm_when_next_round_has_same_discount(self):
+        self.set_discounts(first_discount=10, first_discount_limit=1,
+                           second_discount=10, second_discount_limit=1)
+        create_user_preferences(create_user(3), self.zosia, is_student=True, discount_round=1)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(self.url, data=self.student_registration_data(10))
+        self.assertRegisteredWithRound(response, 2)
+
+    def test_post_student_confirms_discount_together_with_other_errors(self):
+        self.set_discounts(first_discount=10, first_discount_limit=0)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(self.url, data=self.student_registration_data(10, contact=''))
+        self.assertMustConfirmDiscount(response, 0)
+
+        response = self.client.post(self.url, data=self.student_registration_data(0))
+        self.assertRegisteredWithRound(response, 0)
+
+    def test_post_non_student_does_not_confirm_discount(self):
+        self.set_discounts(first_discount=10, first_discount_limit=0)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(
+            self.url, data=self.student_registration_data(10, is_student=False, student_number=''))
+        self.assertRegisteredWithRound(response, 0)
+
+    def test_post_registered_student_keeps_discount_round(self):
+        self.set_discounts(first_discount=10, first_discount_limit=0)
+        create_user_preferences(self.normal, self.zosia, is_student=True, discount_round=1)
+        login_as_user(self.normal, self.client)
+
+        response = self.client.post(self.url, data=self.student_registration_data(10))
+        self.assertRegisteredWithRound(response, 1)
+
+    def test_current_discount_round_ignores_other_conferences(self):
+        self.set_discounts(first_discount=10, first_discount_limit=1)
+        create_user_preferences(self.normal, create_zosia(), is_student=True, discount_round=1)
+
+        self.assertEqual(UserPreferences.get_current_discount_round(self.zosia), 1)
 
     def test_post_user_already_registered(self):
         create_user_preferences(self.normal, self.zosia)

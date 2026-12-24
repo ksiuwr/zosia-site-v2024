@@ -217,12 +217,12 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
 
         self.fields['organization'].queryset = Organization.objects.order_by("-accepted", "name")
 
-    def call(self, zosia, first_call):
+    def call(self, zosia, first_call, discount_round):
         user_preferences = self.save(commit=False)
         user_preferences.user = self.user
         user_preferences.zosia = zosia
         if first_call and user_preferences.is_student:
-            user_preferences.discount_round = UserPreferences.get_current_discount_round(zosia)
+            user_preferences.discount_round = discount_round
         user_preferences.save()
 
         return user_preferences
