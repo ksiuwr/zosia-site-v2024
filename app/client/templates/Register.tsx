@@ -91,6 +91,7 @@ export const Template = (props: templates.Register) => {
         )}
 
         <BasicFormWithCustomFields form={form} submitButtonLabel={pageTitle}>
+          <input type="hidden" name="shown_discount" value={props.discount} />
           <BasicFormField field={form.fields.is_student} />
           {form.values.is_student && (
             <div className="mx-6">

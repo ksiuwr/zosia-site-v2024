@@ -415,12 +415,9 @@ def register(request):
         discount_round = UserPreferences.get_current_discount_round(zosia)
         before_discounts = zosia.first_discount_limit == 0
 
-    form = UserPreferencesForm(
-        request.user,
-        request.POST or None,
-        discount_offer_round=discount_round,
-        **form_args
-    )
+    discount = zosia.get_discount_for_round(discount_round)
+
+    form = UserPreferencesForm(request.user, request.POST or None, **form_args)
 
     if user_prefs:
         form.fields['is_student'].disabled = True
@@ -430,36 +427,29 @@ def register(request):
         paid = True
         form.disable()
 
-    if request.method == 'POST':
-        if form.is_valid():
-            current_discount_round = UserPreferences.get_current_discount_round(zosia)
-            discount_round_changed = (
-                not is_user_already_registered
-                and form.cleaned_data['is_student']
-                and form.get_discount_offer_round() != current_discount_round
+    if form.is_bound:
+        if not form.is_valid():
+            messages.error(request, errors_format(form))
+
+        if (not is_user_already_registered and form.cleaned_data.get('is_student')
+                and request.POST.get('shown_discount', '0') != str(discount)):
+            form.add_error(
+                None,
+                _("Your discount has changed. Please review the updated price and submit again.")
             )
 
-            if discount_round_changed:
-                discount_round = current_discount_round
-                form.set_discount_offer_round(current_discount_round, update_bound_data=True)
-                form.add_error(
-                    None,
-                    _("Discount availability has changed. Please review the updated price and submit again.")
-                )
-            else:
-                form.call(zosia, not is_user_already_registered, current_discount_round)
-                messages.success(request, _("Preferences saved!"))
+        if form.is_valid():
+            form.call(zosia, not is_user_already_registered, discount_round)
+            messages.success(request, _("Preferences saved!"))
 
-                return redirect(reverse('accounts_profile'))
-        else:
-            messages.error(request, errors_format(form))
+            return redirect(reverse('accounts_profile'))
 
     return Register(
         form=form,
         zosia=zosia,
         is_user_already_registered=is_user_already_registered,
         paid=paid,
-        discount=zosia.get_discount_for_round(discount_round),
+        discount=discount,
         before_discounts=before_discounts
     ).render(request)
 
