@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from server.rooms.models import Room, RoomLock, UserRoom
+from server.rooms.api.serializers import BaseRoomSerializer
+from server.rooms.models import RoomLock, UserRoom
 from server.users.api.serializers import UserDataSerializer
 from server.users.models import User
 from server.utils.time_manager import parse_timezone
@@ -51,60 +51,12 @@ class RoomLockWithPasswordSerializer(serializers.ModelSerializer):
         fields = ("user", "password", "expiration_date")
 
 
-class RoomSerializer(serializers.ModelSerializer):
-    # Accepted beds number range is from 0 to 42. You don't expect 43 beds in one room, do you?
-    beds_single = serializers.IntegerField(min_value=0, max_value=42)
-    beds_double = serializers.IntegerField(min_value=0, max_value=42)
-    available_beds_single = serializers.IntegerField(min_value=0, max_value=42)
-    available_beds_double = serializers.IntegerField(min_value=0, max_value=42)
+class RoomSerializer(BaseRoomSerializer):
     lock = RoomLockSerializer(read_only=True)
     members = RoomMemberSerializer(source="userroom_set", read_only=True, many=True)
 
-    class Meta:
+    class Meta(BaseRoomSerializer.Meta):
         ref_name = "RoomSerializer_v2"
-        model = Room
-        fields = ("id", "name", "description", "hidden", "beds_single", "beds_double",
-                  "available_beds_single", "available_beds_double", "lock", "members")
-
-    def validate(self, data):
-        super().validate(data)
-
-        beds_single_data = data.get("beds_single",
-                                    0 if self.instance is None else self.instance.beds_single)
-        beds_double_data = data.get("beds_double",
-                                    0 if self.instance is None else self.instance.beds_double)
-        available_beds_single_data = data.get("available_beds_single",
-                                              0 if self.instance is None
-                                              else self.instance.available_beds_single)
-        available_beds_double_data = data.get("available_beds_double",
-                                              0 if self.instance is None
-                                              else self.instance.available_beds_double)
-
-        if available_beds_single_data > beds_single_data + beds_double_data:
-            raise serializers.ValidationError(
-                _("Available single beds cannot exceed real single beds plus double beds"),
-                code="invalid"
-            )
-
-        double_as_single = max(0, available_beds_single_data - beds_single_data)
-
-        if available_beds_double_data > beds_double_data - double_as_single:
-            raise serializers.ValidationError(
-                _("Available double beds cannot exceed real double beds"
-                  " minus double-as-single beds"),
-                code="invalid"
-            )
-
-        available_members = available_beds_single_data + 2 * available_beds_double_data
-        members_count = 0 if self.instance is None else len(self.instance.members.all())
-
-        if available_members < members_count:
-            raise serializers.ValidationError(
-                _("Available beds must exceed already joined members"),
-                code="invalid"
-            )
-
-        return data
 
 
 class RoomWithLockPasswordSerializer(RoomSerializer):

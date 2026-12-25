@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, UsernameField
 from django.contrib.auth.tokens import default_token_generator
@@ -5,12 +8,14 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
+from django.db import transaction
+from django.forms.models import construct_instance, model_to_dict
 
 from server.conferences.models import Transport, Zosia
 from .actions import SendActivationEmail, SendEmailToAll
 from .models import Organization, User, UserPreferences
 from server.utils.constants import PAYMENT_GROUPS
-from server.utils.sites import get_site, site_atomic
+from server.utils.sites import get_site, get_site_database, site_atomic
 
 GROUPS = (
     ('pick', 'Pick users'),
@@ -156,14 +161,62 @@ class OrganizationForm(forms.ModelForm):
         fields = ['name', 'accepted']
 
 
-class UserPreferencesWithTransportForm(forms.ModelForm):
+def check_transport_capacity(transport_id, previous_transport_id):
+    """Call inside the transaction that saves the registration, after locking its row."""
+    if transport_id is None or transport_id == previous_transport_id:
+        return
+
+    transport = Transport.objects.select_for_update(no_key=True).filter(pk=transport_id).first()
+    if transport is None or transport.passengers.count() >= transport.capacity:
+        raise forms.ValidationError(_("Selected transport has no free seats left."), code='invalid')
+
+
+class RegistrationForm(forms.ModelForm):
+    # POST reconstructs the form from a fresh instance. Detect edits made since
+    # the page was opened, before Django computes changed_data against that instance.
+    revision = forms.CharField(widget=forms.HiddenInput, required=False)
+    stale_message = _("This registration has changed. Reload the page before editing.")
+    # Set once an edit was rejected, the view then has to serve a fresh form
+    is_stale = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial['revision'] = self.registration_revision(self.instance)
+
+    @staticmethod
+    def registration_revision(instance):
+        data = json.dumps(model_to_dict(instance), sort_keys=True)
+        return hashlib.sha256(data.encode()).hexdigest()
+
+    def reject_stale(self):
+        self.is_stale = True
+        raise forms.ValidationError(self.stale_message)
+
+    def clean(self):
+        data = super().clean()
+        if data.get('revision') != self.initial.get('revision', ''):
+            self.reject_stale()
+        return data
+
+    def check_locked_revision(self, current):
+        if current is None or self.cleaned_data.get('revision') != self.registration_revision(current):
+            self.reject_stale()
+
+
+class UserPreferencesWithTransportForm(RegistrationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['transport'].queryset = self.transport_queryset(kwargs.get('instance'))
 
     def transport_queryset(self, instance=None):
-        queryset = Transport.objects.find_available(Zosia.objects.find_active(), passenger=instance)
-        return queryset
+        zosia = instance.zosia if instance else Zosia.objects.find_active()
+        return Transport.objects.find_available(zosia, passenger=instance)
+
+    def apply_fields(self, preferences, fields):
+        previous_transport_id = preferences.transport_id
+        construct_instance(self, preferences, fields=fields)
+        check_transport_capacity(preferences.transport_id, previous_transport_id)
 
 
 class UserPreferencesForm(UserPreferencesWithTransportForm):
@@ -218,12 +271,43 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
         self.fields['organization'].queryset = Organization.objects.order_by("-accepted", "name")
 
     def call(self, zosia, first_call):
-        user_preferences = self.save(commit=False)
-        user_preferences.user = self.user
-        user_preferences.zosia = zosia
-        if first_call and user_preferences.is_student:
-            user_preferences.discount_round = UserPreferences.get_current_discount_round(zosia)
-        user_preferences.save()
+        with transaction.atomic(using=get_site_database()):
+            User.objects.select_for_update(no_key=True).get(pk=self.user.pk)
+            # Work on the current row, not on the instance the view loaded before taking the lock,
+            # so that fields changed by admins in the meantime (e.g. payment) are kept
+            user_preferences = UserPreferences.objects.select_for_update(no_key=True) \
+                .filter(zosia=zosia, user=self.user).first()
+
+            if first_call and user_preferences is not None:
+                raise forms.ValidationError(
+                    _("You are already registered for %(site)s.") % {'site': get_site()['name']})
+
+            if not first_call and (user_preferences is None or user_preferences.pk != self.instance.pk):
+                raise forms.ValidationError(_("Your registration has been removed in the meantime."))
+
+            if user_preferences is None:
+                user_preferences = UserPreferences(user=self.user, zosia=zosia)
+
+            # Replay only the user's edits. In particular, a shirt change must
+            # never rebook transport that staff cancelled during validation.
+            fields = [name for name in self.Meta.fields if not self.fields[name].disabled]
+            if not first_call:
+                fields = [name for name in fields if name in self.changed_data]
+                if set(fields).difference(self.CAN_CHANGE_AFTER_PAYMENT_ACCEPTED):
+                    self.check_locked_revision(user_preferences)
+                    if user_preferences.payment_accepted:
+                        self.reject_stale()
+            self.apply_fields(user_preferences, fields)
+
+            if first_call:
+                if user_preferences.is_student:
+                    # Serializes the students' registrations, so no discount round goes over its limit
+                    zosia = Zosia.objects.select_for_update(no_key=True).get(pk=zosia.pk)
+                    user_preferences.discount_round = UserPreferences.get_current_discount_round(zosia)
+
+                user_preferences.save()
+            else:
+                user_preferences.save(update_fields=fields)
 
         return user_preferences
 
@@ -281,7 +365,7 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
                 )
 
     def disable(self):
-        for field in self.fields:
+        for field in self.Meta.fields:
             if field not in self.CAN_CHANGE_AFTER_PAYMENT_ACCEPTED:
                 self.fields[field].disabled = True
 
@@ -310,3 +394,24 @@ class UserPreferencesAdminForm(UserPreferencesWithTransportForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['contact'].disabled = True
+
+    @site_atomic
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if not commit:
+            return instance
+
+        current = UserPreferences.objects.select_for_update(no_key=True).filter(pk=instance.pk).first()
+        if current is None:
+            raise forms.ValidationError(_("This registration has been removed in the meantime."))
+
+        # Preserve unrelated writes that committed between validation and the row lock.
+        fields = [name for name in self.changed_data if name != 'revision']
+        # A payment and the options that determine its amount must agree,
+        # whichever of the two edits obtains the row lock first.
+        if {'payment_accepted', 'transport', 'transport_baggage', 'is_student'}.intersection(fields):
+            self.check_locked_revision(current)
+        self.apply_fields(current, fields)
+        current.save(update_fields=fields)
+        self.instance = current
+        return current

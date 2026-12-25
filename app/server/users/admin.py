@@ -1,9 +1,13 @@
+from django import forms
 from django.contrib import admin
 from django.db.models import Exists, F, OuterRef, Q, Value
 from django.db.models.functions import Concat
+from django.forms.models import BaseInlineFormSet
+from django.utils.translation import gettext_lazy as _
 
 from server.lectures.models import Lecture
 from server.rooms.models import Room, UserRoom
+from .forms import RegistrationForm, check_transport_capacity
 from .models import Organization, User, UserFilters, UserPreferences
 from server.utils.constants import SHIRT_SIZE_CHOICES, SHIRT_TYPES_CHOICES
 
@@ -66,8 +70,39 @@ class OrganizationNameListFilter(admin.SimpleListFilter):
         return queryset
 
 
+class RegistrationAdminForm(RegistrationForm):
+    def lock_registration(self):
+        # Django saves the parent user after validating its inlines. Lock it
+        # first here to match the participant's user -> preferences -> transport order.
+        if self.instance.user_id:
+            User.objects.select_for_update(no_key=True).get(pk=self.instance.user_id)
+        if self.instance.pk:
+            current = UserPreferences.objects.select_for_update(no_key=True).filter(pk=self.instance.pk).first()
+            self.check_locked_revision(current)
+            return current
+
+    def clean(self):
+        data = super().clean()
+        if data.get('DELETE'):
+            return data  # The formset validates deletions.
+
+        current = self.lock_registration()
+        if current is None and self.instance.user_id and data.get('zosia'):
+            if UserPreferences.objects.filter(user_id=self.instance.user_id, zosia=data['zosia']).exists():
+                raise forms.ValidationError(_("This user is already registered for this conference."))
+
+        transport = data.get('transport')
+        if transport:
+            try:
+                check_transport_capacity(transport.pk, current.transport_id if current else None)
+            except forms.ValidationError as error:
+                self.add_error('transport', error)
+        return data
+
+
 @admin.register(UserPreferences)
 class UserPreferencesAdmin(admin.ModelAdmin):
+    form = RegistrationAdminForm
     list_display = ('user', 'is_student', 'payment_accepted', 'organization_name', 'accommodation_day_1',
                     'accommodation_day_2', 'accommodation_day_3', 'vegetarian', 'vegan',
                     'bonus_minutes', 'discount_round')
@@ -262,8 +297,20 @@ class RoomInline(admin.TabularInline):
     model = UserRoom
 
 
+class RegistrationInlineFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        # Django ignores individual validation errors on rows marked for deletion.
+        # Raise stale deletion errors on the formset so the whole save is stopped.
+        for form in self.deleted_forms:
+            if form.instance.pk:
+                form.lock_registration()
+
+
 class UserPreferencesInline(admin.TabularInline):
     model = UserPreferences
+    form = RegistrationAdminForm
+    formset = RegistrationInlineFormSet
     fk_name = 'user'
     extra = 1
 

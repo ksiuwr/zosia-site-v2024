@@ -114,11 +114,10 @@ export const Template = (props: templates.AdminUsersPreferences) => {
                   <td>{userPreferences.price} PLN</td>
                   <td>
                     <AdminUsersPreferencesPaymentStatus
-                      userPreferencesId={userPreferences.id}
+                      preferences={userPreferences}
                       togglePaymentAcceptedCommand={
                         props.toggle_payment_command
                       }
-                      paymentAccepted={userPreferences.paymentAccepted}
                       onPaymentAcceptedChange={onPaymentAcceptedChange}
                     />
                   </td>

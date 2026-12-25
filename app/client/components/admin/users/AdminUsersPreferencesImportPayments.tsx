@@ -105,38 +105,47 @@ export const AdminUsersPreferencesImportPayments = ({
     });
   };
 
-  const updatePayments = (paymentsFromFile: ImportedUserPaymentInfo[]) => {
-    const acceptedPayments = [];
-
-    for (let i = 0; i < paymentsFromFile.length; i++) {
-      const importedEntry = paymentsFromFile[i];
-      const paymentInfo = findPaymentInfo(importedEntry.user?.hash || "");
-      if (!paymentInfo) {
-        addErrorMessage(
-          `Didn't find user: ${importedEntry.user?.firstName} ${importedEntry.user?.lastName} (${importedEntry.user?.hash})`,
-        );
-        continue;
-      }
-
-      if (paymentInfo.price == importedEntry.balance) {
-        if (!paymentInfo.paymentAccepted) {
-          addSuccessMessage(
-            `Payment for ${paymentInfo.userName} (${paymentInfo.userHash}) will be accepted.`,
+  const updatePayments = async (
+    paymentsFromFile: ImportedUserPaymentInfo[],
+  ) => {
+    // Preserve file order for bonuses even when requests finish out of order.
+    const results = await Promise.all(
+      paymentsFromFile.map(async (importedEntry) => {
+        const paymentInfo = findPaymentInfo(importedEntry.user?.hash || "");
+        if (!paymentInfo) {
+          addErrorMessage(
+            `Didn't find user: ${importedEntry.user?.firstName} ${importedEntry.user?.lastName} (${importedEntry.user?.hash})`,
           );
-          togglePaymentAcceptedMutation.mutate(paymentInfo.id);
-        } else {
-          addSuccessMessage(
-            `${paymentInfo.userName} (${paymentInfo.userHash}) already paid.`,
+          return;
+        }
+
+        const name = `${paymentInfo.userName} (${paymentInfo.userHash})`;
+        if (paymentInfo.price != importedEntry.balance) {
+          addErrorMessage(
+            `Pay mismatch for ${name}. Paid: ${importedEntry.balance}, price: ${paymentInfo.price}`,
+          );
+          return;
+        }
+        if (paymentInfo.paymentAccepted) {
+          addSuccessMessage(`${name} already paid.`);
+          return paymentInfo;
+        }
+        try {
+          await togglePaymentAcceptedMutation.mutateAsync(paymentInfo);
+          addSuccessMessage(`Payment for ${name} accepted.`);
+          return paymentInfo;
+        } catch {
+          addErrorMessage(
+            `Could not accept payment for ${name}. Reload and check the registration.`,
           );
         }
-        acceptedPayments.push(paymentInfo);
-      } else {
-        addErrorMessage(
-          `Pay mismatch for ${paymentInfo.userName} (${paymentInfo.userHash}). Paid: ${importedEntry.balance}, price: ${paymentInfo.price}`,
-        );
-      }
-    }
-    updateBonuses(acceptedPayments);
+      }),
+    );
+    updateBonuses(
+      results.filter(
+        (result): result is UserPreferences => result !== undefined,
+      ),
+    );
   };
 
   const onFileImport = () => {
