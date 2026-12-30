@@ -426,17 +426,15 @@ def register(request):
 
     form_args = {}
     before_discounts = False
-    discount = None
+    discount_round = None
     if user_prefs is not None:
         form_args['instance'] = user_prefs
-        discount = zosia.get_discount_for_round(
-            user_prefs.discount_round
-        )
+        discount_round = user_prefs.discount_round
     else:
-        discount = zosia.get_discount_for_round(
-            UserPreferences.get_current_discount_round(zosia)
-        )
+        discount_round = UserPreferences.get_current_discount_round(zosia)
         before_discounts = zosia.first_discount_limit == 0
+
+    discount = zosia.get_discount_for_round(discount_round)
 
     form = UserPreferencesForm(request.user, request.POST or None, **form_args)
 
@@ -448,22 +446,30 @@ def register(request):
         paid = True
         form.disable()
 
-    if request.method == 'POST':
+    if form.is_bound:
+        if not form.is_valid():
+            if form.is_stale:
+                return redirect_to_fresh_form(request)
+            messages.error(request, errors_format(form))
+
+        if (not is_user_already_registered and form.cleaned_data.get('is_student')
+                and request.POST.get('shown_discount', '0') != str(discount)):
+            form.add_error(None, form.discount_changed_message)
+
         if form.is_valid():
             try:
-                form.call(zosia, not is_user_already_registered)
+                form.call(zosia, not is_user_already_registered, discount)
             except ValidationError as ex:
-                error = "; ".join(ex.messages)
+                if form.is_stale:
+                    return redirect_to_fresh_form(request)
+                messages.error(request, "; ".join(ex.messages))
+                if not is_user_already_registered:
+                    # Another student may have taken the last discount in the meantime
+                    discount = zosia.get_discount_for_round(UserPreferences.get_current_discount_round(zosia))
             else:
                 messages.success(request, _("Preferences saved!"))
 
                 return redirect(reverse('accounts_profile'))
-        else:
-            error = errors_format(form)
-
-        if form.is_stale:
-            return redirect_to_fresh_form(request)
-        messages.error(request, error)
 
     return Register(
         form=form,

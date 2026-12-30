@@ -221,6 +221,7 @@ class UserPreferencesWithTransportForm(RegistrationForm):
 
 class UserPreferencesForm(UserPreferencesWithTransportForm):
     terms_accepted = forms.BooleanField(required=True)
+    discount_changed_message = _("Your discount has changed. Please review the updated price and submit again.")
 
     use_required_attribute = False
 
@@ -270,7 +271,7 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
 
         self.fields['organization'].queryset = Organization.objects.order_by("-accepted", "name")
 
-    def call(self, zosia, first_call):
+    def call(self, zosia, first_call, shown_discount=None):
         with transaction.atomic(using=get_site_database()):
             User.objects.select_for_update(no_key=True).get(pk=self.user.pk)
             # Work on the current row, not on the instance the view loaded before taking the lock,
@@ -304,6 +305,9 @@ class UserPreferencesForm(UserPreferencesWithTransportForm):
                     # Serializes the students' registrations, so no discount round goes over its limit
                     zosia = Zosia.objects.select_for_update(no_key=True).get(pk=zosia.pk)
                     user_preferences.discount_round = UserPreferences.get_current_discount_round(zosia)
+                    discount = zosia.get_discount_for_round(user_preferences.discount_round)
+                    if shown_discount not in (None, discount):
+                        raise forms.ValidationError(self.discount_changed_message)
 
                 user_preferences.save()
             else:
